@@ -2,7 +2,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { signinSchema } from '@/lib/validators';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { api } from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -14,8 +14,15 @@ export default function SignInPage() {
   const router = useRouter();
   const params = useSearchParams();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const { isAuthenticated, isLoading } = useAuthStore();
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.replace(params.get('next') ?? '/');
+    }
+  }, [isAuthenticated, isLoading, router, params]);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(signinSchema),
   });

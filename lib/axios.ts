@@ -19,6 +19,15 @@ api.interceptors.response.use(
   (r) => r,
   async (error) => {
     const original = error.config;
+
+    // Never intercept the refresh endpoint itself — let it fail naturally so
+    // Providers' .catch() handles it without triggering a redirect loop.
+    const isRefreshRequest = original?.url?.includes('/auth/refresh');
+    if (isRefreshRequest) {
+      useAuthStore.getState().clearAuth();
+      throw error;
+    }
+
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true;
       if (refreshing) {
@@ -45,7 +54,6 @@ api.interceptors.response.use(
         return api(original);
       } catch (e) {
         useAuthStore.getState().clearAuth();
-        if (typeof window !== 'undefined') window.location.href = '/signin';
         queue.forEach((cb) => cb(null));
         queue = [];
         throw e;

@@ -2,7 +2,8 @@ import { create } from 'zustand';
 
 export type AuthUser = {
   id: string; email: string; username: string;
-  displayName?: string; avatarUrl?: string; role: 'USER' | 'ADMIN' | 'MODERATOR';
+  displayName?: string; avatarUrl?: string; orgName?: string;
+  role: 'USER' | 'ORGANIZATION' | 'ADMIN' | 'MODERATOR';
 };
 
 type State = {

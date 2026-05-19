@@ -55,6 +55,10 @@ export default function SignUpPage() {
         {error && <p className="text-red-400 text-sm">{error}</p>}
         <button disabled={isSubmitting} className="btn-primary w-full">Create account</button>
         <p className="text-sm text-center">Already have one? <Link href="/signin" className="text-primary">Sign in</Link></p>
+        <p className="text-sm text-center text-foreground/50">
+          Organizing competitions?{' '}
+          <Link href="/signup/organization" className="text-primary">Register as an Organization</Link>
+        </p>
       </form>
     </main>
   );

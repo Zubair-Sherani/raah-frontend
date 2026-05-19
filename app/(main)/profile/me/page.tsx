@@ -1,11 +1,24 @@
 'use client';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
+
 export default function MePage() {
-  const user = useAuthStore((s) => s.user);
+  const { user, isAuthenticated, isLoading } = useAuthStore();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated || !user) {
+      router.replace('/signin?next=/profile/me');
+    } else {
+      router.replace(`/profile/${user.username}`);
+    }
+  }, [user, isAuthenticated, isLoading, router]);
+
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="font-display text-3xl">My profile</h1>
-      <pre className="mt-4 text-sm opacity-70">{JSON.stringify(user, null, 2)}</pre>
+    <div className="flex items-center justify-center h-64">
+      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }

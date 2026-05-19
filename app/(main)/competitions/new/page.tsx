@@ -20,6 +20,7 @@ export default function NewCompetitionPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
+  const [prize, setPrize] = useState('');
   const [rules, setRules] = useState('');
   const [policies, setPolicies] = useState('');
   const [guidelines, setGuidelines] = useState('');
@@ -60,6 +61,7 @@ export default function NewCompetitionPage() {
         startDate: new Date(startDate).toISOString(),
         endDate: new Date(endDate).toISOString(),
         bannerUrl: bannerUrl.trim() || undefined,
+        prize: prize.trim() || undefined,
         tags,
         rules: rules.trim() || undefined,
         policies: policies.trim() || undefined,
@@ -207,6 +209,17 @@ export default function NewCompetitionPage() {
               }
             }}
             placeholder="Type a tag and press Enter"
+            className="input w-full"
+          />
+        </div>
+
+        {/* Prize / Reward */}
+        <div>
+          <label className="block text-sm font-medium mb-1.5">Reward / Prize (optional)</label>
+          <input
+            value={prize}
+            onChange={(e) => setPrize(e.target.value)}
+            placeholder="e.g. $500 cash prize, Feature placement, Certificate…"
             className="input w-full"
           />
         </div>

@@ -10,7 +10,7 @@ import { PollWidget } from '@/components/PollWidget';
 import { SubmissionCard } from '@/components/SubmissionCard';
 import {
   ChevronDown, Trophy, Users, FileImage, Calendar, AlertCircle,
-  UserCheck, UserPlus, UserMinus, CheckCircle2,
+  UserCheck, UserPlus, UserMinus, CheckCircle2, Clock, XCircle,
 } from 'lucide-react';
 
 function Accordion({ title, children }: { title: string; children: React.ReactNode }) {
@@ -56,6 +56,7 @@ export default function CompetitionDetailPage() {
   const [partPage, setPartPage] = useState(1);
   const [regPage, setRegPage] = useState(1);
   const [regLoading, setRegLoading] = useState(false);
+  const [regError, setRegError] = useState<string | null>(null);
 
   const { data: c, isLoading } = useQuery({
     queryKey: ['competition', id],
@@ -86,6 +87,7 @@ export default function CompetitionDetailPage() {
   const handleRegister = async () => {
     if (!isAuthenticated) return;
     setRegLoading(true);
+    setRegError(null);
     try {
       const isRegistered = c?.currentUserRegistered;
       if (isRegistered) {
@@ -93,11 +95,10 @@ export default function CompetitionDetailPage() {
       } else {
         await api.post(`/competitions/${id}/register`);
       }
-      // Refresh competition (for currentUserRegistered + registrationCount) and registrations list
       qc.invalidateQueries({ queryKey: ['competition', id] });
       qc.invalidateQueries({ queryKey: ['competition-registrations', id] });
-    } catch {
-      // ignore
+    } catch (e: any) {
+      setRegError(e.response?.data?.message ?? 'Something went wrong. Please try again.');
     } finally {
       setRegLoading(false);
     }
@@ -116,14 +117,17 @@ export default function CompetitionDetailPage() {
   if (!c) return <div className="p-10 text-center text-foreground/50">Competition not found.</div>;
 
   const isCreator = !!user && c.createdBy?.id === user.id;
+  const isPendingApproval = c.status === 'PENDING_APPROVAL';
+  const isRejected = c.status === 'REJECTED';
   const isActive = c.status === 'ACTIVE';
   const isDraft = c.status === 'DRAFT';
   const isVoting = c.status === 'VOTING';
-  const isClosed = c.status === 'CLOSED' || c.status === 'ARCHIVED';
+  const isClosed = c.status === 'CLOSED' || c.status === 'ARCHIVED' || c.status === 'VOTING';
+  const isRegularUser = user?.role === 'USER';
   const isPastDeadline = c.endDate && new Date() > new Date(c.endDate);
   const atMaxSubmissions = isAuthenticated && c.currentUserSubmissionCount >= c.maxSubmissionsPerUser;
-  const canParticipate = isAuthenticated && !isCreator && isActive && !isPastDeadline && !atMaxSubmissions;
-  const canRegister = isAuthenticated && !isCreator && !isClosed;
+  const canParticipate = isAuthenticated && isRegularUser && !isCreator && isActive && !isPastDeadline && !atMaxSubmissions;
+  const canRegister = isAuthenticated && isRegularUser && !isCreator && !isClosed;
 
   const submissions = subsData?.items ?? [];
   const totalSubPages = subsData?.totalPages ?? 0;
@@ -138,6 +142,31 @@ export default function CompetitionDetailPage() {
       {c.bannerUrl && (
         <div className="rounded-2xl overflow-hidden mb-6 h-64 md:h-80">
           <img src={c.bannerUrl} alt={c.title} className="w-full h-full object-cover" />
+        </div>
+      )}
+
+      {/* Pending / Rejected banners — visible to creator and admins */}
+      {isCreator && isPendingApproval && (
+        <div className="mb-6 p-4 rounded-xl border border-yellow-500/40 bg-yellow-500/5 flex items-start gap-3">
+          <Clock className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold text-yellow-300">Awaiting admin approval</p>
+            <p className="text-xs text-foreground/50 mt-0.5">
+              Your competition is under review. It will go live once an admin approves it.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isCreator && isRejected && (
+        <div className="mb-6 p-4 rounded-xl border border-red-500/40 bg-red-500/5 flex items-start gap-3">
+          <XCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold text-red-300">Competition rejected</p>
+            {c.rejectionReason && (
+              <p className="text-xs text-foreground/60 mt-0.5">Reason: {c.rejectionReason}</p>
+            )}
+          </div>
         </div>
       )}
 
@@ -195,30 +224,33 @@ export default function CompetitionDetailPage() {
           ) : isAuthenticated ? (
             <div className="flex flex-col items-end gap-2">
 
-              {/* Register / Withdraw button — always visible for non-creator auth users before close */}
-              {canRegister && (
-                <button
-                  onClick={handleRegister}
-                  disabled={regLoading}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border transition ${
-                    c.currentUserRegistered
-                      ? 'border-red-500/40 text-red-400 hover:bg-red-500/10'
-                      : 'border-primary text-primary hover:bg-primary/10'
-                  }`}
-                >
-                  {c.currentUserRegistered ? (
-                    <><UserMinus className="w-4 h-4" /> Withdraw</>
-                  ) : (
-                    <><UserPlus className="w-4 h-4" /> Register</>
-                  )}
-                </button>
+              {/* Register / Withdraw button */}
+              {regError && (
+                <p className="text-xs text-red-400 text-right">{regError}</p>
               )}
-
-              {/* Registered confirmation pill */}
-              {c.currentUserRegistered && canRegister && (
-                <span className="flex items-center gap-1 text-xs text-green-400">
-                  <CheckCircle2 className="w-3 h-3" /> Registered
-                </span>
+              {canRegister && (
+                c.currentUserRegistered ? (
+                  <button
+                    onClick={handleRegister}
+                    disabled={regLoading}
+                    className="group flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border border-green-500/50 text-green-400 bg-green-500/10 hover:border-red-500/50 hover:text-red-400 hover:bg-red-500/10 transition"
+                  >
+                    <span className="flex items-center gap-2 group-hover:hidden">
+                      <CheckCircle2 className="w-4 h-4" /> Registered
+                    </span>
+                    <span className="hidden items-center gap-2 group-hover:flex">
+                      <UserMinus className="w-4 h-4" /> Withdraw
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleRegister}
+                    disabled={regLoading}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border border-primary text-primary hover:bg-primary/10 transition"
+                  >
+                    <UserPlus className="w-4 h-4" /> Register
+                  </button>
+                )
               )}
 
               {/* Participate (submit entry) — only when ACTIVE */}
